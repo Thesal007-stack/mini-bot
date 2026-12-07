@@ -1,0 +1,92 @@
+// Node checks for the four 09 C2 load cases. No browser, no Telegram.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const src = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+const sandbox = { window: {}, document: undefined, URL, URLSearchParams, console };
+sandbox.window = sandbox;
+vm.runInNewContext(src, sandbox);
+const api = sandbox.MsghubBotSignin;
+
+const conf = {
+  issuer: "https://devint-noncore-id.wingbank.com",
+  client_id: "msghub-bot-public",
+};
+const redirect = "https://mini.example.com/";
+const s = "abcdefghijklmnopqrstuv";
+const n = "0123456789abcdefghij";
+const c = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
+
+function decide(extra) {
+  return api.decide({
+    query: {},
+    errorPresent: false,
+    initData: "",
+    savedState: "",
+    config: conf,
+    redirectUri: redirect,
+    ...extra,
+  });
+}
+
+assert.equal(decide({ errorPresent: true }).action, "error");
+assert.equal(decide({ query: {} }).action, "outside");
+assert.equal(
+  decide({
+    query: { s, n, c },
+    initData: "",
+  }).action,
+  "outside",
+  "leaked Mini App URL must not start SSO"
+);
+
+const auth = decide({
+  query: { s, n, c },
+  initData: "query_id=1",
+});
+assert.equal(auth.action, "authorize");
+assert.equal(auth.state, s);
+assert.match(auth.authorizeUrl, /\/oauth2\/authorize\?/);
+assert.match(auth.authorizeUrl, /code_challenge_method=S256/);
+assert.match(auth.authorizeUrl, /redirect_uri=https%3A%2F%2Fmini.example.com%2F/);
+
+assert.equal(
+  decide({
+    query: { s, n, c },
+    initData: "query_id=1",
+    config: { issuer: conf.issuer, client_id: "" },
+  }).action,
+  "error"
+);
+
+const send = decide({
+  query: { code: "authcode1", state: s },
+  savedState: s,
+  savedNonce: n,
+  savedVerifier: "verifier-value-for-preview-pkce-01",
+  initData: "",
+});
+assert.equal(send.action, "send");
+assert.equal(JSON.parse(send.payload).v, 1);
+assert.equal(JSON.parse(send.payload).c, "authcode1");
+assert.equal(JSON.parse(send.payload).s, s);
+assert.equal(JSON.parse(send.payload).n, n);
+assert.equal(JSON.parse(send.payload).cv, "verifier-value-for-preview-pkce-01");
+
+assert.equal(
+  decide({
+    query: { code: "authcode1", state: s },
+    savedState: "different-saved-state-1",
+  }).action,
+  "error"
+);
+
+assert.equal(decide({ query: {}, initData: "query_id=1" }).action, "preview");
+
+const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
+assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
+assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
+
+console.log("apps/bot-signin/app.test.cjs: 10 assertions passed");
