@@ -13,7 +13,7 @@
     "Sign-in did not finish. Close this window and try Sign in with Microsoft again.";
   var MSG_OUTSIDE = "Open this page from  Bot in Telegram.";
   var MSG_PREVIEW = "Sign in with your work Microsoft account to connect Telegram to MsgHub.";
-  var MSG_OPENING = "Opening Microsoft sign-in...";
+  var MSG_OPENING = "Tap Continue to Microsoft. This window stays open until Telegram allows the sign-in page.";
   var MSG_RETURNING = "Signed in. Returning to Telegram...";
   var MSG_NOT_DELIVERED =
     "Microsoft sign-in finished, but Telegram did not receive it. Close this window and tap Sign in with Microsoft again.";
@@ -331,16 +331,10 @@
   }
 
   function showOpening(url) {
-    render('<div class="spin" aria-hidden="true"></div><p class="hint">' + MSG_OPENING + "</p>");
-    if (!url || typeof document === "undefined") return;
-    var el = $("statusBody");
-    if (!el) return;
-    var p = document.createElement("p");
-    var a = document.createElement("a");
-    a.href = url;
-    a.textContent = "Continue to Microsoft";
-    p.appendChild(a);
-    el.appendChild(p);
+    render("<p class=\"hint\">" + MSG_OPENING + "</p>" +
+      '<button type="button" id="continueBtn">Continue to Microsoft</button>');
+    var btn = $("continueBtn");
+    if (btn && url) btn.onclick = function () { goTo(url); };
   }
 
   function showReturning() {
@@ -348,15 +342,16 @@
   }
 
   function goTo(url) {
-    // Stay in this WebView. openLink opens the phone browser, and the callback
-    // then cannot send the code back to the bot with sendData.
-    try {
-      var a = document.createElement("a");
-      a.href = url;
-      a.style.display = "none";
-      document.body.appendChild(a);
-      a.click();
-    } catch (e) {}
+    var tg = telegram();
+    // A normal page change is ignored inside the Mini App, which leaves
+    // "Opening Microsoft sign-in..." on screen. openLink is the call Telegram
+    // actually performs. try_instant_view must stay false or WSO2 is not shown.
+    if (tg && typeof tg.openLink === "function") {
+      try {
+        tg.openLink(url, { try_instant_view: false });
+        return;
+      } catch (e) {}
+    }
     try {
       root.location.assign(url);
     } catch (e) {}
