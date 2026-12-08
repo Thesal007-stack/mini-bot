@@ -1,5 +1,6 @@
-// Vercel build step. Writes public config.js from the project env.
-// Set Root Directory to apps/bot-signin.
+// Vercel build step. Writes public config.js from the project env into dist/,
+// next to index.html and app.js. That folder is the publish output.
+// Works when the Vercel root is this repo, or apps/bot-signin.
 // Public env only: BOT_OIDC_ISSUER, BOT_OIDC_CLIENT_ID, TELEGRAM_BOT_NAME,
 // BOT_OIDC_EMAIL_DOMAINS. Never read or write the client secret, bot token,
 // or worker secret.
@@ -44,5 +45,10 @@ const body =
   "  email_domains: " + JSON.stringify(domains) + ",\n" +
   "};\n";
 
-fs.writeFileSync(path.join(ROOT, "config.js"), body);
-console.log("config.js written (client_id " + (clientId ? "set" : "empty") + ")");
+const dist = path.join(ROOT, "dist");
+fs.mkdirSync(dist, { recursive: true });
+for (const name of ["index.html", "app.js"]) {
+  fs.copyFileSync(path.join(ROOT, name), path.join(dist, name));
+}
+fs.writeFileSync(path.join(dist, "config.js"), body);
+console.log("dist/ written (client_id " + (clientId ? "set" : "empty") + ")");

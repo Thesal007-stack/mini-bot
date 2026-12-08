@@ -1,0 +1,17 @@
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node apps/bot-signin/write-config.cjs",
+  "outputDirectory": "apps/bot-signin/dist",
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    }
+  ]
+}
