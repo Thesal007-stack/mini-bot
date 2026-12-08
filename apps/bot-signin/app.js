@@ -14,11 +14,9 @@
   var MSG_OUTSIDE = "Open this page from  Bot in Telegram.";
   var MSG_PREVIEW = "Sign in with your work Microsoft account to connect Telegram to MsgHub.";
   var MSG_OPENING = "Opening Microsoft sign-in...";
-  var MSG_BROWSER =
-    "Microsoft sign-in opened in your browser. Finish it there. This window can stay open.";
   var MSG_RETURNING = "Signed in. Returning to Telegram...";
-  var MSG_SIGNED =
-    "Signed in with Microsoft. Close this window. The bot finishes binding when it can reach Telegram.";
+  var MSG_NOT_DELIVERED =
+    "Microsoft sign-in finished, but Telegram did not receive it. Close this window and tap Sign in with Microsoft again.";
   var MSG_NO_CRYPTO = "This Telegram WebView cannot start secure sign-in (Web Crypto missing).";
   var MSG_NO_SSO_URL = "Could not build the Microsoft sign-in URL. Check Mini App config.";
 
@@ -322,14 +320,6 @@
     render("<p>" + MSG_OUTSIDE + "</p>");
   }
 
-  function showSigned() {
-    render(
-      "<p>" + MSG_SIGNED + "</p>" +
-      '<button type="button" id="closeBtn">Close</button>'
-    );
-    wireClose();
-  }
-
   function showLogin(session) {
     pending = session;
     clearQuery();
@@ -358,49 +348,18 @@
   }
 
   function goTo(url) {
+    // Stay in this WebView. openLink opens the phone browser, and the callback
+    // then cannot send the code back to the bot with sendData.
+    try {
+      var a = document.createElement("a");
+      a.href = url;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+    } catch (e) {}
     try {
       root.location.assign(url);
     } catch (e) {}
-    try {
-      root.location.href = url;
-    } catch (e) {}
-  }
-
-  // Telegram keeps this page on screen if script navigates to WSO2.
-  // Open the bank sign-in in the phone browser instead.
-  function goToExternal(url) {
-    var tg = telegram();
-    if (!tg || !initDataOf(tg) || typeof tg.openLink !== "function") return false;
-    try {
-      tg.openLink(url, { try_instant_view: false });
-      return true;
-    } catch (e) {}
-    try {
-      tg.openLink(url);
-      return true;
-    } catch (e) {}
-    return false;
-  }
-
-  function externalStartUrl() {
-    return redirectUri() + "?start=1";
-  }
-
-  function isExternalStart() {
-    try {
-      return new URLSearchParams(root.location.search).get("start") === "1";
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function showBrowserPrompt(url) {
-    render(
-      "<p>" + MSG_BROWSER + "</p>" +
-      '<button type="button" id="openAgainBtn">Open Microsoft again</button>'
-    );
-    var btn = $("openAgainBtn");
-    if (btn) btn.onclick = function () { goToExternal(url); };
   }
 
   function onMicrosoft() {
@@ -413,14 +372,19 @@
       try {
         storeSet(STATE_KEY, pending.state);
       } catch (e) {}
-      showOpening();
-      goTo(buildAuthorizeUrl(
+      var url = buildAuthorizeUrl(
         cfg(),
         pending.state,
         pending.nonce,
         pending.challenge,
         redirectUri()
-      ) || pending.authorizeUrl);
+      ) || pending.authorizeUrl;
+      if (!url) {
+        showError(MSG_NO_SSO_URL);
+        return;
+      }
+      goTo(url);
+      showOpening(url);
       return;
     }
     startPreviewSignin();
@@ -432,13 +396,6 @@
     if (!issuerBase(conf.issuer) || !conf.client_id) {
       showError(MSG_NO_SSO_URL);
       return "";
-    }
-    if (!isExternalStart()) {
-      var handoff = externalStartUrl();
-      if (goToExternal(handoff)) {
-        showBrowserPrompt(handoff);
-        return handoff;
-      }
     }
     if (!root.crypto || !root.crypto.getRandomValues) {
       showError(MSG_NO_CRYPTO);
@@ -463,26 +420,35 @@
       return "";
     }
     savePkce(state, nonce, verifier);
-    showOpening(url);
+    // Navigate inside the tap, before the spinner replaces the page.
     goTo(url);
+    showOpening(url);
     return url;
   }
 
   function sendOrFallback(decision, tg, conf) {
-    showReturning();
-    if (tg && typeof tg.sendData === "function" && initDataOf(tg)) {
-      try {
-        tg.sendData(decision.payload);
-        clearPkce();
-        return;
-      } catch (e) {
-        // Menu Button preview often cannot sendData; show local success.
-      }
+    var payload = decision.payload;
+    var init = initDataOf(tg);
+    try {
+      var body = JSON.parse(payload);
+      if (init) body.i = init;
+      payload = JSON.stringify(body);
+    } catch (e) {
+      showError(MSG_NOT_DELIVERED);
+      return;
     }
-    // Prefer staying in the Mini App after preview SSO. t.me fallback needs a live bot.
-    clearPkce();
-    clearQuery();
-    showSigned();
+    if (!tg || typeof tg.sendData !== "function" || !init) {
+      showError(MSG_NOT_DELIVERED);
+      return;
+    }
+    showReturning();
+    try {
+      tg.sendData(payload);
+      clearPkce();
+      return;
+    } catch (e) {
+      showError(MSG_NOT_DELIVERED);
+    }
   }
 
   function boot() {
@@ -495,10 +461,6 @@
     }
 
     var params = new URLSearchParams(root.location.search);
-    if (params.get("start") === "1" && !params.get("code") && !params.has("error")) {
-      startPreviewSignin();
-      return;
-    }
     var query = {
       code: params.get("code"),
       state: params.get("state"),
