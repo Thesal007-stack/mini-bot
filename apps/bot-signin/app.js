@@ -11,10 +11,12 @@
 
   var MSG_ERROR =
     "Sign-in did not finish. Close this window and try Sign in with Microsoft again.";
+  var MSG_ABSENT = "This account is not a company user.";
   var MSG_OUTSIDE = "Open this page from  Bot in Telegram.";
   var MSG_PREVIEW = "Sign in with your work Microsoft account to connect Telegram to MsgHub.";
-  var MSG_OPENING = "Opening https://devint-noncore-id.wingbank.com ...";
-  var MSG_RETURNING = "Signed in. Returning to Telegram...";
+  var MSG_OPENING = "Opening company sign-in...";
+  var MSG_RETURNING = "Company account matched. Allow Telegram to share your contact.";
+  var MSG_MATCHED = "Your company account matched. Telegram will ask you to share your contact.";
   var MSG_NOT_DELIVERED =
     "Microsoft sign-in finished, but Telegram did not receive it. Close this window and tap Sign in with Microsoft again.";
   var MSG_NO_CRYPTO = "This Telegram WebView cannot start secure sign-in (Web Crypto missing).";
@@ -251,7 +253,10 @@
     var redirect = opts.redirectUri || "";
 
     if (opts.errorPresent) {
-      return { action: "error" };
+      return {
+        action: "absent",
+        payload: JSON.stringify({ v: 1, verified: false }),
+      };
     }
 
     if (q.code && q.state) {
@@ -261,6 +266,7 @@
       if (!saved && !(opts.savedVerifier && opts.savedNonce)) return { action: "error" };
       var payload = JSON.stringify({
         v: 1,
+        verified: true,
         c: String(q.code),
         s: String(q.state),
         n: String(opts.savedNonce || ""),
@@ -365,6 +371,12 @@
       showOutside();
       return;
     }
+    if (pending.mode === "authorize" && pending.authorizeUrl) {
+      try { storeSet(STATE_KEY, pending.state); } catch (e) {}
+      goTo(pending.authorizeUrl);
+      showOpening(pending.authorizeUrl);
+      return;
+    }
     startPreviewSignin();
   }
 
@@ -403,6 +415,32 @@
     return url;
   }
 
+  function alertThen(tg, message, next) {
+    if (tg && typeof tg.showPopup === "function") {
+      try {
+        tg.showPopup({ message: message, buttons: [{ type: "ok" }] }, function () { next(); });
+        return;
+      } catch (e) {}
+    }
+    if (tg && typeof tg.showAlert === "function") {
+      try {
+        tg.showAlert(message, next);
+        return;
+      } catch (e) {}
+    }
+    next();
+  }
+
+  function requestContactThen(tg, next) {
+    if (tg && typeof tg.requestContact === "function") {
+      try {
+        tg.requestContact(function () { next(); });
+        return;
+      } catch (e) {}
+    }
+    next();
+  }
+
   function sendOrFallback(decision, tg, conf) {
     var payload = decision.payload;
     var init = initDataOf(tg);
@@ -419,13 +457,16 @@
       return;
     }
     showReturning();
-    try {
-      tg.sendData(payload);
-      clearPkce();
-      return;
-    } catch (e) {
-      showError(MSG_NOT_DELIVERED);
-    }
+    alertThen(tg, MSG_MATCHED, function () {
+      requestContactThen(tg, function () {
+        try {
+          tg.sendData(payload);
+          clearPkce();
+        } catch (e) {
+          showError(MSG_NOT_DELIVERED);
+        }
+      });
+    });
   }
 
   function boot() {
@@ -463,6 +504,15 @@
     }
     if (decision.action === "preview") {
       showLogin({ mode: "preview" });
+      return;
+    }
+    if (decision.action === "absent") {
+      showReturning();
+      alertThen(tg, MSG_ABSENT, function () {
+        if (tg && typeof tg.sendData === "function" && initDataOf(tg)) {
+          try { tg.sendData(decision.payload); } catch (e) {}
+        }
+      });
       return;
     }
     if (decision.action === "error") {

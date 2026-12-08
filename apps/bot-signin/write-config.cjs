@@ -32,7 +32,7 @@ function parsePublicConfig(file) {
   const out = {};
   if (!fs.existsSync(file)) return out;
   const text = fs.readFileSync(file, "utf8");
-  for (const key of ["issuer", "client_id", "bot_username", "email_domains", "portal"]) {
+  for (const key of ["issuer", "client_id", "bot_username", "email_domains"]) {
     const match = text.match(new RegExp(key + ':\\s*"([^"]*)"'));
     if (match && match[1]) out[key] = match[1];
   }
@@ -53,7 +53,6 @@ const issuer = envValue(fileEnv, "WSO2_IS_URL") || envValue(fileEnv, "BOT_OIDC_I
 const clientId = published.client_id || envValue(fileEnv, "WSO2_CLIENT_ID") || envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "OIDC_CLIENT_ID");
 const bot = String(envValue(fileEnv, "TELEGRAM_BOT_NAME") || envValue(fileEnv, "PLATFORM_BOT_USERNAME") || published.bot_username || "").replace(/^@/, "");
 const domains = envValue(fileEnv, "BOT_OIDC_EMAIL_DOMAINS") || envValue(fileEnv, "OIDC_EMAIL_DOMAINS") || published.email_domains || "wingbank.com.kh";
-const portal = envValue(fileEnv, "BOT_PORTAL_URL") || published.portal || "https://dev-msghub.winginnovation.com";
 
 const body =
   "window.MSGHUB_BOT_SIGNIN = {\n" +
@@ -61,7 +60,6 @@ const body =
   "  client_id: " + JSON.stringify(clientId) + ",\n" +
   "  bot_username: " + JSON.stringify(bot) + ",\n" +
   "  email_domains: " + JSON.stringify(domains) + ",\n" +
-  "  portal: " + JSON.stringify(portal) + ",\n" +
   "};\n";
 
 const dist = path.join(ROOT, "dist");

@@ -32,7 +32,8 @@ function decide(extra) {
   });
 }
 
-assert.equal(decide({ errorPresent: true }).action, "error");
+assert.equal(decide({ errorPresent: true }).action, "absent");
+assert.equal(JSON.parse(decide({ errorPresent: true }).payload).verified, false);
 assert.equal(decide({ query: {} }).action, "outside");
 assert.equal(
   decide({
@@ -87,6 +88,7 @@ const send = decide({
 });
 assert.equal(send.action, "send");
 assert.equal(JSON.parse(send.payload).v, 1);
+assert.equal(JSON.parse(send.payload).verified, true);
 assert.equal(JSON.parse(send.payload).c, "authcode1");
 assert.equal(JSON.parse(send.payload).s, s);
 assert.equal(JSON.parse(send.payload).n, n);
@@ -106,4 +108,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 14 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: 16 assertions passed");
