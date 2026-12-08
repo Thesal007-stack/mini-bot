@@ -3,9 +3,10 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
+const nodeCrypto = require("crypto");
 
 const src = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
-const sandbox = { window: {}, document: undefined, URL, URLSearchParams, console };
+const sandbox = { window: {}, document: undefined, URL, URLSearchParams, console, btoa };
 sandbox.window = sandbox;
 vm.runInNewContext(src, sandbox);
 const api = sandbox.MsghubBotSignin;
@@ -57,6 +58,9 @@ assert.equal(api.redirectUri(), "https://mini-bot-navy.vercel.app/auth/callback"
 const callbackUrl = api.buildAuthorizeUrl(conf, s, n, c, api.redirectUri());
 assert.match(callbackUrl, /redirect_uri=https%3A%2F%2Fmini-bot-navy.vercel.app%2Fauth%2Fcallback/);
 
+const sample = "verifier-value-for-preview-pkce-01";
+assert.equal(api.s256(sample), nodeCrypto.createHash("sha256").update(sample).digest("base64url"));
+
 assert.equal(
   decide({
     query: { s, n, c },
@@ -94,4 +98,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 12 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: 13 assertions passed");
