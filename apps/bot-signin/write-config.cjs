@@ -48,7 +48,9 @@ const fileEnv = {
 };
 
 const issuer = envValue(fileEnv, "WSO2_IS_URL") || envValue(fileEnv, "BOT_OIDC_ISSUER") || envValue(fileEnv, "OIDC_ISSUER") || published.issuer || "";
-const clientId = envValue(fileEnv, "WSO2_CLIENT_ID") || envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "OIDC_CLIENT_ID") || published.client_id || "";
+// Public client id only. This build must not read the client secret, bot token,
+// or worker secret. config.js is the value Vercel publishes.
+const clientId = published.client_id || envValue(fileEnv, "WSO2_CLIENT_ID") || envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "OIDC_CLIENT_ID");
 const bot = String(envValue(fileEnv, "TELEGRAM_BOT_NAME") || envValue(fileEnv, "PLATFORM_BOT_USERNAME") || published.bot_username || "").replace(/^@/, "");
 const domains = envValue(fileEnv, "BOT_OIDC_EMAIL_DOMAINS") || envValue(fileEnv, "OIDC_EMAIL_DOMAINS") || published.email_domains || "wingbank.com.kh";
 

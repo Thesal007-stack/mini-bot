@@ -14,6 +14,8 @@
   var MSG_OUTSIDE = "Open this page from  Bot in Telegram.";
   var MSG_PREVIEW = "Sign in with your work Microsoft account to connect Telegram to MsgHub.";
   var MSG_OPENING = "Opening Microsoft sign-in...";
+  var MSG_BROWSER =
+    "Microsoft sign-in opened in your browser. Finish it there. This window can stay open.";
   var MSG_RETURNING = "Signed in. Returning to Telegram...";
   var MSG_SIGNED =
     "Signed in with Microsoft. Close this window. The bot finishes binding when it can reach Telegram.";
@@ -364,6 +366,43 @@
     } catch (e) {}
   }
 
+  // Telegram keeps this page on screen if script navigates to WSO2.
+  // Open the bank sign-in in the phone browser instead.
+  function goToExternal(url) {
+    var tg = telegram();
+    if (!tg || !initDataOf(tg) || typeof tg.openLink !== "function") return false;
+    try {
+      tg.openLink(url, { try_instant_view: false });
+      return true;
+    } catch (e) {}
+    try {
+      tg.openLink(url);
+      return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function externalStartUrl() {
+    return redirectUri() + "?start=1";
+  }
+
+  function isExternalStart() {
+    try {
+      return new URLSearchParams(root.location.search).get("start") === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function showBrowserPrompt(url) {
+    render(
+      "<p>" + MSG_BROWSER + "</p>" +
+      '<button type="button" id="openAgainBtn">Open Microsoft again</button>'
+    );
+    var btn = $("openAgainBtn");
+    if (btn) btn.onclick = function () { goToExternal(url); };
+  }
+
   function onMicrosoft() {
     if (!pending) return;
     if (pending.mode === "outside" || !initDataOf(telegram())) {
@@ -394,6 +433,13 @@
       showError(MSG_NO_SSO_URL);
       return "";
     }
+    if (!isExternalStart()) {
+      var handoff = externalStartUrl();
+      if (goToExternal(handoff)) {
+        showBrowserPrompt(handoff);
+        return handoff;
+      }
+    }
     if (!root.crypto || !root.crypto.getRandomValues) {
       showError(MSG_NO_CRYPTO);
       return "";
@@ -417,7 +463,6 @@
       return "";
     }
     savePkce(state, nonce, verifier);
-    // Navigate inside the tap. A later promise is blocked by the Telegram WebView.
     showOpening(url);
     goTo(url);
     return url;
@@ -450,6 +495,10 @@
     }
 
     var params = new URLSearchParams(root.location.search);
+    if (params.get("start") === "1" && !params.get("code") && !params.has("error")) {
+      startPreviewSignin();
+      return;
+    }
     var query = {
       code: params.get("code"),
       state: params.get("state"),
