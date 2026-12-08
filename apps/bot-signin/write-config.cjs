@@ -1,0 +1,48 @@
+// Vercel build step. Writes public config.js from the project env.
+// Set Root Directory to apps/bot-signin.
+// Public env only: BOT_OIDC_ISSUER, BOT_OIDC_CLIENT_ID, TELEGRAM_BOT_NAME,
+// BOT_OIDC_EMAIL_DOMAINS. Never read or write the client secret, bot token,
+// or worker secret.
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = __dirname;
+
+function parseEnv(file) {
+  const out = {};
+  if (!fs.existsSync(file)) return out;
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    const i = t.indexOf("=");
+    if (i < 1) continue;
+    out[t.slice(0, i)] = t.slice(i + 1).trim();
+  }
+  return out;
+}
+
+function envValue(fileEnv, key) {
+  return process.env[key] || fileEnv[key] || "";
+}
+
+const fileEnv = {
+  ...parseEnv(path.join(ROOT, "..", "..", ".env.local")),
+  ...parseEnv(path.join(ROOT, ".env")),
+  ...parseEnv(path.join(ROOT, ".env.local")),
+};
+
+const issuer = envValue(fileEnv, "WSO2_IS_URL") || envValue(fileEnv, "BOT_OIDC_ISSUER") || envValue(fileEnv, "OIDC_ISSUER");
+const clientId = envValue(fileEnv, "WSO2_CLIENT_ID") || envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "OIDC_CLIENT_ID");
+const bot = String(envValue(fileEnv, "TELEGRAM_BOT_NAME") || envValue(fileEnv, "PLATFORM_BOT_USERNAME")).replace(/^@/, "");
+const domains = envValue(fileEnv, "BOT_OIDC_EMAIL_DOMAINS") || envValue(fileEnv, "OIDC_EMAIL_DOMAINS") || "wingbank.com.kh";
+
+const body =
+  "window.MSGHUB_BOT_SIGNIN = {\n" +
+  "  issuer: " + JSON.stringify(issuer) + ",\n" +
+  "  client_id: " + JSON.stringify(clientId) + ",\n" +
+  "  bot_username: " + JSON.stringify(bot) + ",\n" +
+  "  email_domains: " + JSON.stringify(domains) + ",\n" +
+  "};\n";
+
+fs.writeFileSync(path.join(ROOT, "config.js"), body);
+console.log("config.js written (client_id " + (clientId ? "set" : "empty") + ")");
