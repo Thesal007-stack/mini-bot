@@ -26,16 +26,31 @@ function envValue(fileEnv, key) {
   return process.env[key] || fileEnv[key] || "";
 }
 
+// Committed public config. Used when Vercel has no env for these keys.
+// .env is not uploaded, and it must not supply the client secret.
+function parsePublicConfig(file) {
+  const out = {};
+  if (!fs.existsSync(file)) return out;
+  const text = fs.readFileSync(file, "utf8");
+  for (const key of ["issuer", "client_id", "bot_username", "email_domains"]) {
+    const match = text.match(new RegExp(key + ':\\s*"([^"]*)"'));
+    if (match && match[1]) out[key] = match[1];
+  }
+  return out;
+}
+
+const published = parsePublicConfig(path.join(ROOT, "config.js"));
+
 const fileEnv = {
   ...parseEnv(path.join(ROOT, "..", "..", ".env.local")),
   ...parseEnv(path.join(ROOT, ".env")),
   ...parseEnv(path.join(ROOT, ".env.local")),
 };
 
-const issuer = envValue(fileEnv, "WSO2_IS_URL") || envValue(fileEnv, "BOT_OIDC_ISSUER") || envValue(fileEnv, "OIDC_ISSUER");
-const clientId = envValue(fileEnv, "WSO2_CLIENT_ID") || envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "OIDC_CLIENT_ID");
-const bot = String(envValue(fileEnv, "TELEGRAM_BOT_NAME") || envValue(fileEnv, "PLATFORM_BOT_USERNAME")).replace(/^@/, "");
-const domains = envValue(fileEnv, "BOT_OIDC_EMAIL_DOMAINS") || envValue(fileEnv, "OIDC_EMAIL_DOMAINS") || "wingbank.com.kh";
+const issuer = envValue(fileEnv, "WSO2_IS_URL") || envValue(fileEnv, "BOT_OIDC_ISSUER") || envValue(fileEnv, "OIDC_ISSUER") || published.issuer || "";
+const clientId = envValue(fileEnv, "WSO2_CLIENT_ID") || envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "OIDC_CLIENT_ID") || published.client_id || "";
+const bot = String(envValue(fileEnv, "TELEGRAM_BOT_NAME") || envValue(fileEnv, "PLATFORM_BOT_USERNAME") || published.bot_username || "").replace(/^@/, "");
+const domains = envValue(fileEnv, "BOT_OIDC_EMAIL_DOMAINS") || envValue(fileEnv, "OIDC_EMAIL_DOMAINS") || published.email_domains || "wingbank.com.kh";
 
 const body =
   "window.MSGHUB_BOT_SIGNIN = {\n" +

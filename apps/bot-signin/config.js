@@ -4,8 +4,8 @@
 // Never put BOT_OIDC_CLIENT_SECRET, PLATFORM_BOT_TOKEN, or
 // MSGHUB_WORKER_SECRET here. Those stay on the server.
 window.MSGHUB_BOT_SIGNIN = {
-  issuer: "",
-  client_id: "",
-  bot_username: "",
-  email_domains: "",
+  issuer: "https://devint-noncore-id.wingbank.com",
+  client_id: "uFtEjp9v7P1jFpLdJ6UmFjns6Rsa",
+  bot_username: "msg_hub_kh_bot",
+  email_domains: "wingbank.com.kh",
 };

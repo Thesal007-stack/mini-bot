@@ -55,7 +55,7 @@ if (process.argv[2] === "--emit") {
 
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://127.0.0.1");
-  if (u.pathname === "/config.js") {
+  if (u.pathname === "/config.js" || u.pathname === "/auth/config.js") {
     const body = configJs(loadEnv());
     res.writeHead(200, {
       "Content-Type": "text/javascript; charset=utf-8",
@@ -66,6 +66,7 @@ const server = http.createServer((req, res) => {
   }
   let p = decodeURIComponent(u.pathname);
   if (p === "/" || p === "/auth/callback") p = "/index.html";
+  if (p === "/auth/app.js") p = "/app.js";
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT)) {
     res.writeHead(403);
