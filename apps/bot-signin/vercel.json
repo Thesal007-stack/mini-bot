@@ -1,4 +1,9 @@
 {
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node write-config.cjs",
+  "outputDirectory": "dist",
+  "trailingSlash": false,
   "rewrites": [
     { "source": "/auth/callback", "destination": "/index.html" },
     { "source": "/auth/app.js", "destination": "/app.js" },
