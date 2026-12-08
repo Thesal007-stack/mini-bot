@@ -4,6 +4,9 @@
   "buildCommand": "node apps/bot-signin/write-config.cjs",
   "outputDirectory": "apps/bot-signin/dist",
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/auth/callback", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

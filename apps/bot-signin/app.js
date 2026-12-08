@@ -36,8 +36,14 @@
     return tg && tg.initData ? String(tg.initData) : "";
   }
 
+  // Registered OAuth redirect. Microsoft returns to /auth/callback on this host
+  // (production: https://mini-bot-navy.vercel.app/auth/callback).
   function redirectUri() {
-    return root.location.origin + root.location.pathname;
+    var origin = "";
+    try {
+      origin = root.location && root.location.origin ? String(root.location.origin) : "";
+    } catch (e) {}
+    return origin.replace(/\/+$/, "") + "/auth/callback";
   }
 
   // localStorage: Telegram WebView often clears sessionStorage on SSO navigation.
@@ -426,6 +432,7 @@
   root.MsghubBotSignin = {
     STATE_KEY: STATE_KEY,
     decide: decide,
+    redirectUri: redirectUri,
     buildAuthorizeUrl: buildAuthorizeUrl,
     fallbackUrl: fallbackUrl,
     normalizeEmail: normalizeEmail,

@@ -52,6 +52,11 @@ assert.match(auth.authorizeUrl, /\/oauth2\/authorize\?/);
 assert.match(auth.authorizeUrl, /code_challenge_method=S256/);
 assert.match(auth.authorizeUrl, /redirect_uri=https%3A%2F%2Fmini.example.com%2F/);
 
+sandbox.location = { origin: "https://mini-bot-navy.vercel.app", pathname: "/" };
+assert.equal(api.redirectUri(), "https://mini-bot-navy.vercel.app/auth/callback");
+const callbackUrl = api.buildAuthorizeUrl(conf, s, n, c, api.redirectUri());
+assert.match(callbackUrl, /redirect_uri=https%3A%2F%2Fmini-bot-navy.vercel.app%2Fauth%2Fcallback/);
+
 assert.equal(
   decide({
     query: { s, n, c },
@@ -89,4 +94,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 10 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: 12 assertions passed");

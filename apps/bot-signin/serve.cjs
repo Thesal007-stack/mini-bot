@@ -65,7 +65,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   let p = decodeURIComponent(u.pathname);
-  if (p === "/") p = "/index.html";
+  if (p === "/" || p === "/auth/callback") p = "/index.html";
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT)) {
     res.writeHead(403);

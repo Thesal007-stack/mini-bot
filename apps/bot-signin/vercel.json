@@ -4,6 +4,9 @@
   "buildCommand": "node write-config.cjs",
   "outputDirectory": "dist",
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/auth/callback", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
