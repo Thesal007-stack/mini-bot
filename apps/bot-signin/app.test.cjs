@@ -49,7 +49,15 @@ const auth = decide({
 });
 assert.equal(auth.action, "authorize");
 assert.equal(auth.state, s);
-assert.match(auth.authorizeUrl, /\/oauth2\/authorize\?/);
+assert.match(auth.authorizeUrl, /^https:\/\/devint-noncore-id\.wingbank.com\/oauth2\/authorize\?/);
+const bare = api.buildAuthorizeUrl(
+  { issuer: "devint-noncore-id.wingbank.com", client_id: conf.client_id },
+  s,
+  n,
+  c,
+  redirect
+);
+assert.match(bare, /^https:\/\/devint-noncore-id\.wingbank.com\/oauth2\/authorize\?/);
 assert.match(auth.authorizeUrl, /code_challenge_method=S256/);
 assert.match(auth.authorizeUrl, /redirect_uri=https%3A%2F%2Fmini.example.com%2F/);
 
@@ -98,4 +106,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 13 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: 14 assertions passed");

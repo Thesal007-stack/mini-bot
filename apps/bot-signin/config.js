@@ -8,4 +8,5 @@ window.MSGHUB_BOT_SIGNIN = {
   client_id: "uFtEjp9v7P1jFpLdJ6UmFjns6Rsa",
   bot_username: "msg_hub_kh_bot",
   email_domains: "wingbank.com.kh",
+  portal: "https://dev-msghub.winginnovation.com",
 };

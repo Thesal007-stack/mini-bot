@@ -13,7 +13,7 @@
     "Sign-in did not finish. Close this window and try Sign in with Microsoft again.";
   var MSG_OUTSIDE = "Open this page from  Bot in Telegram.";
   var MSG_PREVIEW = "Sign in with your work Microsoft account to connect Telegram to MsgHub.";
-  var MSG_OPENING = "Tap Continue to Microsoft. This window stays open until Telegram allows the sign-in page.";
+  var MSG_OPENING = "Opening https://devint-noncore-id.wingbank.com ...";
   var MSG_RETURNING = "Signed in. Returning to Telegram...";
   var MSG_NOT_DELIVERED =
     "Microsoft sign-in finished, but Telegram did not receive it. Close this window and tap Sign in with Microsoft again.";
@@ -102,7 +102,9 @@
   }
 
   function issuerBase(issuer) {
-    return String(issuer || "").replace(/\/+$/, "");
+    var value = String(issuer || "devint-noncore-id.wingbank.com").trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(value)) value = "https://" + value.replace(/^\/+/, "");
+    return value;
   }
 
   function botUsername(raw) {
@@ -332,7 +334,7 @@
 
   function showOpening(url) {
     render("<p class=\"hint\">" + MSG_OPENING + "</p>" +
-      '<button type="button" id="continueBtn">Continue to Microsoft</button>');
+      '<button type="button" id="continueBtn">Continue</button>');
     var btn = $("continueBtn");
     if (btn && url) btn.onclick = function () { goTo(url); };
   }
@@ -361,25 +363,6 @@
     if (!pending) return;
     if (pending.mode === "outside" || !initDataOf(telegram())) {
       showOutside();
-      return;
-    }
-    if (pending.mode === "authorize") {
-      try {
-        storeSet(STATE_KEY, pending.state);
-      } catch (e) {}
-      var url = buildAuthorizeUrl(
-        cfg(),
-        pending.state,
-        pending.nonce,
-        pending.challenge,
-        redirectUri()
-      ) || pending.authorizeUrl;
-      if (!url) {
-        showError(MSG_NO_SSO_URL);
-        return;
-      }
-      goTo(url);
-      showOpening(url);
       return;
     }
     startPreviewSignin();
@@ -415,7 +398,6 @@
       return "";
     }
     savePkce(state, nonce, verifier);
-    // Navigate inside the tap, before the spinner replaces the page.
     goTo(url);
     showOpening(url);
     return url;
