@@ -29,6 +29,7 @@ function get(url) {
   q.searchParams.set("nonce", "0123456789abcdefghij");
   q.searchParams.set("code_challenge", "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG");
   q.searchParams.set("code_challenge_method", "S256");
+  q.searchParams.set("prompt", "none");
   const res = await get(q);
   const loc = res.headers.location || "";
   let host = "";

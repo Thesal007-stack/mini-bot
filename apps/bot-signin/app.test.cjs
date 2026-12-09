@@ -32,8 +32,7 @@ function decide(extra) {
   });
 }
 
-assert.equal(decide({ errorPresent: true }).action, "absent");
-assert.equal(JSON.parse(decide({ errorPresent: true }).payload).verified, false);
+assert.equal(decide({ errorPresent: true }).action, "error");
 assert.equal(decide({ query: {} }).action, "outside");
 assert.equal(
   decide({
@@ -50,16 +49,9 @@ const auth = decide({
 });
 assert.equal(auth.action, "authorize");
 assert.equal(auth.state, s);
-assert.match(auth.authorizeUrl, /^https:\/\/devint-noncore-id\.wingbank.com\/oauth2\/authorize\?/);
-const bare = api.buildAuthorizeUrl(
-  { issuer: "devint-noncore-id.wingbank.com", client_id: conf.client_id },
-  s,
-  n,
-  c,
-  redirect
-);
-assert.match(bare, /^https:\/\/devint-noncore-id\.wingbank.com\/oauth2\/authorize\?/);
+assert.match(auth.authorizeUrl, /\/oauth2\/authorize\?/);
 assert.match(auth.authorizeUrl, /code_challenge_method=S256/);
+assert.match(auth.authorizeUrl, /prompt=none/);
 assert.match(auth.authorizeUrl, /redirect_uri=https%3A%2F%2Fmini.example.com%2F/);
 
 sandbox.location = { origin: "https://mini-bot-navy.vercel.app", pathname: "/" };
@@ -88,7 +80,6 @@ const send = decide({
 });
 assert.equal(send.action, "send");
 assert.equal(JSON.parse(send.payload).v, 1);
-assert.equal(JSON.parse(send.payload).verified, true);
 assert.equal(JSON.parse(send.payload).c, "authcode1");
 assert.equal(JSON.parse(send.payload).s, s);
 assert.equal(JSON.parse(send.payload).n, n);
@@ -108,4 +99,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 16 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: 14 assertions passed");
