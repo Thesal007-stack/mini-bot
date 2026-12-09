@@ -32,7 +32,7 @@ function parsePublicConfig(file) {
   const out = {};
   if (!fs.existsSync(file)) return out;
   const text = fs.readFileSync(file, "utf8");
-  for (const key of ["issuer", "client_id", "bot_username", "email_domains", "redirect_uri"]) {
+  for (const key of ["issuer", "client_id", "bot_username", "email_domains", "redirect_uri", "api_url"]) {
     const match = text.match(new RegExp(key + ':\\s*"([^"]*)"'));
     if (match && match[1]) out[key] = match[1];
   }
@@ -54,6 +54,7 @@ const clientId = envValue(fileEnv, "BOT_OIDC_CLIENT_ID") || envValue(fileEnv, "O
 const bot = String(envValue(fileEnv, "TELEGRAM_BOT_NAME") || envValue(fileEnv, "PLATFORM_BOT_USERNAME") || published.bot_username || "").replace(/^@/, "");
 const domains = envValue(fileEnv, "BOT_OIDC_EMAIL_DOMAINS") || envValue(fileEnv, "OIDC_EMAIL_DOMAINS") || published.email_domains || "wingbank.com.kh";
 const redirect = envValue(fileEnv, "BOT_OIDC_REDIRECT_URI") || published.redirect_uri || "";
+const apiUrl = envValue(fileEnv, "BOT_OIDC_API_URL") || published.api_url || "http://localhost:54321/functions/v1/msghub-bot-oidc";
 
 const body =
   "window.MSGHUB_BOT_SIGNIN = {\n" +
@@ -62,6 +63,7 @@ const body =
   "  bot_username: " + JSON.stringify(bot) + ",\n" +
   "  email_domains: " + JSON.stringify(domains) + ",\n" +
   "  redirect_uri: " + JSON.stringify(redirect) + ",\n" +
+  "  api_url: " + JSON.stringify(apiUrl) + ",\n" +
   "};\n";
 
 const dist = path.join(ROOT, "dist");

@@ -39,6 +39,7 @@ function configJs(env) {
   const bot = String(env.TELEGRAM_BOT_NAME || env.PLATFORM_BOT_USERNAME || "").replace(/^@/, "");
   const domains = env.BOT_OIDC_EMAIL_DOMAINS || env.OIDC_EMAIL_DOMAINS || "wingbank.com.kh";
   const redirect = env.BOT_OIDC_REDIRECT_URI || "";
+  const apiUrl = env.BOT_OIDC_API_URL || "http://localhost:54321/functions/v1/msghub-bot-oidc";
   return (
     "window.MSGHUB_BOT_SIGNIN = {\n" +
     "  issuer: " + JSON.stringify(issuer) + ",\n" +
@@ -46,6 +47,7 @@ function configJs(env) {
     "  bot_username: " + JSON.stringify(bot) + ",\n" +
     "  email_domains: " + JSON.stringify(domains) + ",\n" +
     "  redirect_uri: " + JSON.stringify(redirect) + ",\n" +
+    "  api_url: " + JSON.stringify(apiUrl) + ",\n" +
     "};\n"
   );
 }

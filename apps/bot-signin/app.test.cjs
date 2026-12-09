@@ -47,12 +47,11 @@ const auth = decide({
   query: { s, n, c },
   initData: "query_id=1",
 });
-assert.equal(auth.action, "authorize");
+assert.equal(auth.action, "start");
 assert.equal(auth.state, s);
-assert.match(auth.authorizeUrl, /\/oauth2\/authorize\?/);
-assert.match(auth.authorizeUrl, /code_challenge_method=S256/);
-assert.equal(auth.authorizeUrl.includes("prompt="), false);
-assert.match(auth.authorizeUrl, /redirect_uri=https%3A%2F%2Fmini.example.com%2F/);
+
+assert.equal(decide({ query: { done: "1" } }).action, "done");
+assert.equal(decide({ query: { done: "1" }, initData: "" }).action, "done");
 
 sandbox.location = { origin: "https://mini-bot-navy.vercel.app", pathname: "/" };
 sandbox.MSGHUB_BOT_SIGNIN = {};
@@ -81,6 +80,7 @@ const entraConf = {
 const entraUrl = api.buildAuthorizeUrl(entraConf, s, n, c, api.redirectUri());
 assert.match(entraUrl, /login\.microsoftonline\.com\/11111111-1111-1111-1111-111111111111\/oauth2\/v2\.0\/authorize\?/);
 assert.match(entraUrl, /code_challenge_method=S256/);
+assert.equal(entraUrl.includes("prompt="), false);
 assert.match(entraUrl, /graph\.microsoft\.com%2FUser\.Read/);
 
 const sample = "verifier-value-for-preview-pkce-01";
@@ -92,7 +92,8 @@ assert.equal(
     initData: "query_id=1",
     config: { issuer: conf.issuer, client_id: "" },
   }).action,
-  "error"
+  "start",
+  "Mini App start does not need client_id; backend builds the Entra URL"
 );
 
 const send = decide({
@@ -123,4 +124,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 18 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: assertions passed");

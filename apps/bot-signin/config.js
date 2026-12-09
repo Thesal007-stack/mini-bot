@@ -8,5 +8,6 @@ window.MSGHUB_BOT_SIGNIN = {
   client_id: "2bc0c848-48d8-48e6-9b96-3faec7f484ac",
   bot_username: "msg_hub_kh_bot",
   email_domains: "wingbank.com.kh",
-  redirect_uri: "http://localhost:54321/auth/v1/sso/mircrosoft/entra-callback",
+  redirect_uri: "http://10.123.22.25:8000/auth/v1/sso/microsoft/entra-callback",
+  api_url: "http://localhost:54321/functions/v1/msghub-bot-oidc",
 };

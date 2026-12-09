@@ -1,4 +1,5 @@
-// MsgHub Bot Mini App (09 C2). Static page: no MsgHub API, no client secret.
+// MsgHub Bot Mini App. Static page plus POST start to msghub-bot-oidc.
+// No client secret. Azure callback is the backend, not this page.
 (function (root) {
   var STATE_KEY = "msghub.bot-signin.s";
   var NONCE_KEY = "msghub.bot-signin.n";
@@ -17,6 +18,7 @@
   var MSG_PREVIEW = "Sign in with your work Microsoft account to connect Telegram to MsgHub.";
   var MSG_OPENING = "Tap Continue to Microsoft. This window stays open until Telegram allows the sign-in page.";
   var MSG_RETURNING = "Signed in. Returning to Telegram...";
+  var MSG_DONE = "Signed in. You can close this window and return to Telegram.";
   var MSG_NOT_DELIVERED =
     "Microsoft sign-in finished, but Telegram did not receive it. Close this window and tap Sign in with Microsoft again.";
   var MSG_NO_CRYPTO = "This Telegram WebView cannot start secure sign-in (Web Crypto missing).";
@@ -28,6 +30,10 @@
 
   function cfg() {
     return root.MSGHUB_BOT_SIGNIN || {};
+  }
+
+  function apiUrl() {
+    return String((cfg().api_url || "")).trim().replace(/\/+$/, "");
   }
 
   function telegram() {
@@ -263,6 +269,10 @@
     var conf = opts.config || {};
     var redirect = opts.redirectUri || "";
 
+    if (q.done) {
+      return { action: "done" };
+    }
+
     if (opts.errorPresent) {
       return { action: "error" };
     }
@@ -286,10 +296,8 @@
       return { action: "outside" };
     }
 
-    if (q.s && q.n && q.c) {
-      var authorizeUrl = buildAuthorizeUrl(conf, String(q.s), String(q.n), String(q.c), redirect);
-      if (!authorizeUrl) return { action: "error" };
-      return { action: "authorize", state: String(q.s), authorizeUrl: authorizeUrl };
+    if (q.s) {
+      return { action: "start", state: String(q.s) };
     }
 
     // Menu Button / BotFather Mini App preview: sign-in starts inside the page.
@@ -356,6 +364,48 @@
     render('<div class="spin" aria-hidden="true"></div><p class="hint">' + MSG_RETURNING + "</p>");
   }
 
+  function showDone() {
+    render("<p>" + MSG_DONE + "</p>" + '<button type="button" id="closeBtn">Close</button>');
+    wireClose();
+    var tg = telegram();
+    if (tg && typeof tg.close === "function") {
+      try {
+        tg.close();
+      } catch (e) {}
+    }
+  }
+
+  function startBackendSignin(state, initData) {
+    var endpoint = apiUrl();
+    if (!endpoint) {
+      showError(MSG_NO_SSO_URL);
+      return;
+    }
+    showOpening("");
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ init_data: initData || "", state: state }),
+    })
+      .then(function (res) {
+        return res.json().then(function (body) {
+          return { ok: res.ok, body: body };
+        });
+      })
+      .then(function (out) {
+        var url = out.body && out.body.url;
+        if (!out.ok || !url) {
+          showError((out.body && out.body.error) || MSG_NO_SSO_URL);
+          return;
+        }
+        goTo(url);
+        showOpening(url);
+      })
+      .catch(function () {
+        showError(MSG_NO_SSO_URL);
+      });
+  }
+
   function goTo(url) {
     var tg = telegram();
     // A normal page change is ignored inside the Mini App, which leaves
@@ -378,23 +428,11 @@
       showOutside();
       return;
     }
-    if (pending.mode === "authorize") {
+    if (pending.mode === "start" || pending.mode === "authorize") {
       try {
         storeSet(STATE_KEY, pending.state);
       } catch (e) {}
-      var url = buildAuthorizeUrl(
-        cfg(),
-        pending.state,
-        pending.nonce,
-        pending.challenge,
-        redirectUri()
-      ) || pending.authorizeUrl;
-      if (!url) {
-        showError(MSG_NO_SSO_URL);
-        return;
-      }
-      goTo(url);
-      showOpening(url);
+      startBackendSignin(pending.state, initDataOf(telegram()));
       return;
     }
     startPreviewSignin();
@@ -492,6 +530,7 @@
       s: params.get("s"),
       n: params.get("n"),
       c: params.get("c"),
+      done: params.get("done"),
     };
 
     var decision = decide({
@@ -505,6 +544,10 @@
       redirectUri: redirectUri(),
     });
 
+    if (decision.action === "done") {
+      showDone();
+      return;
+    }
     if (decision.action === "outside") {
       showLogin({ mode: "outside" });
       return;
@@ -517,15 +560,12 @@
       showError();
       return;
     }
-    if (decision.action === "authorize") {
-      // Do not auto-redirect: Menu Button URLs with ?s=&n=&c= caused an Opening loop.
-      showLogin({
-        mode: "authorize",
-        state: decision.state,
-        nonce: String(query.n || ""),
-        challenge: String(query.c || ""),
-        authorizeUrl: decision.authorizeUrl,
-      });
+    if (decision.action === "start") {
+      try {
+        storeSet(STATE_KEY, decision.state);
+      } catch (e) {}
+      clearQuery();
+      startBackendSignin(decision.state, initDataOf(tg));
       return;
     }
     if (decision.action === "send") {
