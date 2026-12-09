@@ -4,10 +4,12 @@
   var NONCE_KEY = "msghub.bot-signin.n";
   var VERIFIER_KEY = "msghub.bot-signin.cv";
   var SCOPE = "openid email profile";
+  var ENTRA_SCOPE = "openid email profile offline_access https://graph.microsoft.com/User.Read";
   var STATE_RE = /^[A-Za-z0-9\-._~]{16,128}$/;
   var CHALLENGE_RE = /^[A-Za-z0-9\-_]{43,128}$/;
   var BOT_RE = /^[A-Za-z0-9_]{5,32}$/;
   var START_MAX = 64;
+  var CALLBACK_PATH = "/auth/v1/sso/microsoft/entra-callback";
 
   var MSG_ERROR =
     "Sign-in did not finish. Close this window and try Sign in with Microsoft again.";
@@ -36,14 +38,26 @@
     return tg && tg.initData ? String(tg.initData) : "";
   }
 
-  // Registered OAuth redirect. Microsoft returns to /auth/callback on this host
-  // (production: https://mini-bot-navy.vercel.app/auth/callback).
+  // Full Entra redirect URI. Prefer config.redirect_uri (the exact Azure
+  // string). Otherwise this Mini App origin + CALLBACK_PATH.
   function redirectUri() {
+    var fromCfg = String((cfg().redirect_uri || "")).trim();
+    if (fromCfg) return fromCfg.replace(/\/+$/, "");
     var origin = "";
     try {
       origin = root.location && root.location.origin ? String(root.location.origin) : "";
     } catch (e) {}
-    return origin.replace(/\/+$/, "") + "/auth/callback";
+    return origin.replace(/\/+$/, "") + CALLBACK_PATH;
+  }
+
+  function authorizeEndpoint(issuer) {
+    var base = issuerBase(issuer);
+    if (!base) return "";
+    if (/login\.microsoftonline\.com/i.test(base)) {
+      var authority = base.replace(/\/v2\.0$/i, "");
+      return authority + "/oauth2/v2.0/authorize";
+    }
+    return base + "/oauth2/authorize";
   }
 
   // localStorage: Telegram WebView often clears sessionStorage on SSO navigation.
@@ -192,11 +206,12 @@
   function buildAuthorizeUrl(conf, s, n, c, redirect, loginHint) {
     var issuer = issuerBase(conf.issuer);
     var clientId = String(conf.client_id || "");
-    if (!issuer || !clientId) return "";
+    var endpoint = authorizeEndpoint(issuer);
+    if (!issuer || !clientId || !endpoint) return "";
     if (!STATE_RE.test(s) || !STATE_RE.test(n) || !CHALLENGE_RE.test(c)) return "";
     var url;
     try {
-      url = new URL(issuer + "/oauth2/authorize");
+      url = new URL(endpoint);
     } catch (e) {
       return "";
     }
@@ -204,13 +219,11 @@
       response_type: "code",
       client_id: clientId,
       redirect_uri: redirect,
-      scope: SCOPE,
+      scope: /login\.microsoftonline\.com/i.test(issuer) ? ENTRA_SCOPE : SCOPE,
       state: s,
       nonce: n,
       code_challenge: c,
       code_challenge_method: "S256",
-      // Existing WSO2 session only. No login screen. No session returns login_required.
-      prompt: "none",
     };
     if (loginHint) params.login_hint = loginHint;
     url.search = new URLSearchParams(params).toString();
@@ -434,8 +447,10 @@
       showError(MSG_NOT_DELIVERED);
       return;
     }
+    // openLink leaves Telegram, so the callback has no sendData. The bot
+    // redeems /start sso_<code> from the pending sign-in in that chat.
     if (!tg || typeof tg.sendData !== "function" || !init) {
-      showError(MSG_NOT_DELIVERED);
+      if (!returnViaBot(conf, decision.code)) showError(MSG_NOT_DELIVERED);
       return;
     }
     showReturning();
@@ -444,8 +459,21 @@
       clearPkce();
       return;
     } catch (e) {
-      showError(MSG_NOT_DELIVERED);
+      if (!returnViaBot(conf, decision.code)) showError(MSG_NOT_DELIVERED);
     }
+  }
+
+  function returnViaBot(conf, code) {
+    var back = fallbackUrl(conf, code);
+    if (!back) return false;
+    clearPkce();
+    showReturning();
+    try {
+      root.location.assign(back);
+    } catch (e) {
+      return false;
+    }
+    return true;
   }
 
   function boot() {
@@ -507,6 +535,7 @@
 
   root.MsghubBotSignin = {
     STATE_KEY: STATE_KEY,
+    CALLBACK_PATH: CALLBACK_PATH,
     decide: decide,
     redirectUri: redirectUri,
     s256: s256,

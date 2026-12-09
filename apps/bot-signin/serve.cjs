@@ -34,16 +34,18 @@ function loadEnv() {
 }
 
 function configJs(env) {
-  const issuer = env.WSO2_IS_URL || env.BOT_OIDC_ISSUER || env.OIDC_ISSUER || "";
+  const issuer = env.BOT_OIDC_ISSUER || env.WSO2_IS_URL || env.OIDC_ISSUER || "";
   const clientId = env.WSO2_CLIENT_ID || env.BOT_OIDC_CLIENT_ID || env.OIDC_CLIENT_ID || "";
   const bot = String(env.TELEGRAM_BOT_NAME || env.PLATFORM_BOT_USERNAME || "").replace(/^@/, "");
   const domains = env.BOT_OIDC_EMAIL_DOMAINS || env.OIDC_EMAIL_DOMAINS || "wingbank.com.kh";
+  const redirect = env.BOT_OIDC_REDIRECT_URI || "";
   return (
     "window.MSGHUB_BOT_SIGNIN = {\n" +
     "  issuer: " + JSON.stringify(issuer) + ",\n" +
     "  client_id: " + JSON.stringify(clientId) + ",\n" +
     "  bot_username: " + JSON.stringify(bot) + ",\n" +
     "  email_domains: " + JSON.stringify(domains) + ",\n" +
+    "  redirect_uri: " + JSON.stringify(redirect) + ",\n" +
     "};\n"
   );
 }
@@ -65,7 +67,12 @@ const server = http.createServer((req, res) => {
     return;
   }
   let p = decodeURIComponent(u.pathname);
-  if (p === "/" || p === "/auth/callback") p = "/index.html";
+  if (
+    p === "/" ||
+    p === "/auth/callback" ||
+    p === "/auth/v1/sso/microsoft/entra-callback" ||
+    p === "/auth/v1/sso/mircrosoft/entra-callback"
+  ) p = "/index.html";
   if (p === "/auth/app.js") p = "/app.js";
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT)) {

@@ -51,13 +51,37 @@ assert.equal(auth.action, "authorize");
 assert.equal(auth.state, s);
 assert.match(auth.authorizeUrl, /\/oauth2\/authorize\?/);
 assert.match(auth.authorizeUrl, /code_challenge_method=S256/);
-assert.match(auth.authorizeUrl, /prompt=none/);
+assert.equal(auth.authorizeUrl.includes("prompt="), false);
 assert.match(auth.authorizeUrl, /redirect_uri=https%3A%2F%2Fmini.example.com%2F/);
 
 sandbox.location = { origin: "https://mini-bot-navy.vercel.app", pathname: "/" };
-assert.equal(api.redirectUri(), "https://mini-bot-navy.vercel.app/auth/callback");
+sandbox.MSGHUB_BOT_SIGNIN = {};
+assert.equal(
+  api.redirectUri(),
+  "https://mini-bot-navy.vercel.app/auth/v1/sso/microsoft/entra-callback",
+);
+sandbox.MSGHUB_BOT_SIGNIN = {
+  redirect_uri: "http://localhost:8092/auth/v1/sso/mircrosoft/entra-callback",
+};
+assert.equal(
+  api.redirectUri(),
+  "http://localhost:8092/auth/v1/sso/mircrosoft/entra-callback",
+);
+sandbox.MSGHUB_BOT_SIGNIN = {};
 const callbackUrl = api.buildAuthorizeUrl(conf, s, n, c, api.redirectUri());
-assert.match(callbackUrl, /redirect_uri=https%3A%2F%2Fmini-bot-navy.vercel.app%2Fauth%2Fcallback/);
+assert.match(
+  callbackUrl,
+  /redirect_uri=https%3A%2F%2Fmini-bot-navy.vercel.app%2Fauth%2Fv1%2Fsso%2Fmicrosoft%2Fentra-callback/,
+);
+
+const entraConf = {
+  issuer: "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0",
+  client_id: "entra-client-id",
+};
+const entraUrl = api.buildAuthorizeUrl(entraConf, s, n, c, api.redirectUri());
+assert.match(entraUrl, /login\.microsoftonline\.com\/11111111-1111-1111-1111-111111111111\/oauth2\/v2\.0\/authorize\?/);
+assert.match(entraUrl, /code_challenge_method=S256/);
+assert.match(entraUrl, /graph\.microsoft\.com%2FUser\.Read/);
 
 const sample = "verifier-value-for-preview-pkce-01";
 assert.equal(api.s256(sample), nodeCrypto.createHash("sha256").update(sample).digest("base64url"));
@@ -99,4 +123,4 @@ const fall = api.fallbackUrl({ bot_username: "MsgHubBot" }, "abc");
 assert.equal(fall, "https://t.me/MsgHubBot?start=sso_abc");
 assert.equal(api.fallbackUrl({ bot_username: "MsgHubBot" }, "x".repeat(61)), "");
 
-console.log("apps/bot-signin/app.test.cjs: 14 assertions passed");
+console.log("apps/bot-signin/app.test.cjs: 18 assertions passed");
