@@ -102,7 +102,9 @@
         <p class="brand">MsgHub</p>
         <h1>Sign in</h1>
         <p class="hint">Use your work Microsoft account. Microsoft will ask you to sign in.</p>
-        <button type="button" id="signInBtn" class="ms-btn">
+        <div id="spin" class="spin" hidden aria-hidden="true"></div>
+        <p id="status" class="hint"></p>
+        <button type="button" id="signInBtn" class="ms-btn" disabled>
           <svg viewBox="0 0 23 23" aria-hidden="true">
             <path fill="#f35325" d="M1 1h10v10H1z" />
             <path fill="#81bc06" d="M12 1h10v10H12z" />

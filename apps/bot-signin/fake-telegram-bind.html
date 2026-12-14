@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fake Telegram bind</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+      button { margin-top: 0.75rem; padding: 0.5rem 1rem; }
+      pre { background: #f4f4f4; padding: 0.75rem; overflow: auto; font-size: 0.85rem; }
+      .ok { color: #0a7; }
+      .err { color: #c00; }
+    </style>
+    <script src="/config.js"></script>
+  </head>
+  <body>
+    <h1>Microsoft sign-in OK</h1>
+    <p>
+      Fake Telegram step (CHV-21): simulates bot <code>/start token</code> and Share contact for
+      user id <code>1</code> via <code>msghub-local-telegram-dev</code>.
+      Requires <code>TELEGRAM_API_BASE=fake-telegram</code> and <code>MSGHUB_MINI_APP_ALLOW_LOCAL=1</code>.
+    </p>
+    <p id="status">Working…</p>
+    <button type="button" id="contactBtn" hidden>Simulate Share contact</button>
+    <pre id="log"></pre>
+    <script>
+      (function () {
+        var status = document.getElementById("status");
+        var log = document.getElementById("log");
+        var contactBtn = document.getElementById("contactBtn");
+        var cfg = window.MSGHUB_BOT_SIGNIN || {};
+        var token = new URLSearchParams(location.search).get("token") || "";
+        function line(msg) {
+          log.textContent += msg + "\n";
+        }
+        function simulateUrl() {
+          return String(cfg.dev_simulate_url || "");
+        }
+        function post(action, extra) {
+          var url = simulateUrl();
+          if (!url) {
+            return Promise.reject(new Error("dev_simulate_url missing. Open http://127.0.0.1:54322 and restart serve.cjs."));
+          }
+          var body = { action: action };
+          if (extra) {
+            for (var k in extra) body[k] = extra[k];
+          }
+          return fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }).then(function (r) {
+            return r.text().then(function (text) {
+              var parsed = {};
+              try {
+                parsed = JSON.parse(text);
+              } catch (e) {
+                parsed = { raw: text, status: r.status };
+              }
+              return { ok: r.ok, body: parsed, status: r.status };
+            });
+          });
+        }
+        if (!token) {
+          status.textContent = "Missing token. Start from http://127.0.0.1:54322";
+          status.className = "err";
+          return;
+        }
+        post("start", { token: token })
+          .then(function (res) {
+            line(JSON.stringify(res.body, null, 2));
+            if (!res.ok || !res.body || !res.body.ok) {
+              status.textContent =
+                "Simulate /start failed (HTTP " + res.status + "). Is functions up with ALLOW_LOCAL=1?";
+              status.className = "err";
+              return;
+            }
+            status.textContent = "Simulated /start. Click below to simulate Share contact.";
+            status.className = "ok";
+            contactBtn.hidden = false;
+          })
+          .catch(function (e) {
+            status.textContent = String(e.message || e);
+            status.className = "err";
+          });
+        contactBtn.onclick = function () {
+          contactBtn.disabled = true;
+          post("contact")
+            .then(function (res) {
+              line(JSON.stringify(res.body, null, 2));
+              if (res.ok && res.body && res.body.ok) {
+                status.textContent = "Done. Check msghub_bot_sso_bindings in Studio.";
+                status.className = "ok";
+              } else {
+                status.textContent = "Contact simulation failed. See log.";
+                status.className = "err";
+                contactBtn.disabled = false;
+              }
+            });
+        };
+      })();
+    </script>
+  </body>
+</html>

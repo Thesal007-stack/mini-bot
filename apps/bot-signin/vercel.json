@@ -1,8 +1,6 @@
 {
   "rewrites": [
     { "source": "/auth/callback", "destination": "/index.html" },
-    { "source": "/auth/v1/sso/microsoft/entra-callback", "destination": "/index.html" },
-    { "source": "/auth/v1/sso/mircrosoft/entra-callback", "destination": "/index.html" },
     { "source": "/auth/app.js", "destination": "/app.js" },
     { "source": "/auth/config.js", "destination": "/config.js" }
   ],
