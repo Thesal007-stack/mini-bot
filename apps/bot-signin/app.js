@@ -143,8 +143,24 @@
           showStatus((isLocal ? MSG_SERVER_LOCAL : MSG_SERVER) + hint);
           return;
         }
-        if (!status || status >= 400 || err.message === "no url") {
+        if (err.message === "no url") {
           showStatus(isLocal ? MSG_NO_START : MSG_UNREACHABLE);
+          return;
+        }
+        if (!status) {
+          var badHost = "";
+          try {
+            badHost = new URL(startUrl).hostname;
+          } catch (e) {}
+          showStatus(
+            MSG_UNREACHABLE +
+              (badHost ? " Could not open " + badHost + "." : "") +
+              " Open /config.js and fix start_url, then redeploy."
+          );
+          return;
+        }
+        if (status >= 400) {
+          showStatus(MSG_UNREACHABLE + " (HTTP " + status + ").");
           return;
         }
         showStatus(isLocal ? MSG_NO_START : MSG_OUTSIDE);
