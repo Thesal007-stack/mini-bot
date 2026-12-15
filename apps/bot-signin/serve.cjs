@@ -230,6 +230,8 @@ function onListenError(port, label) {
 
 server.on("error", onListenError(PORT, "Mini App"));
 
+
+
 server.listen(PORT, () => {
   const env = loadEnv();
   const id = env.WSO2_CLIENT_ID || env.BOT_OIDC_CLIENT_ID || env.OIDC_CLIENT_ID || "";
