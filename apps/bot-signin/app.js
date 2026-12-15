@@ -139,7 +139,9 @@
         if (status >= 500 || body.indexOf("entrypoint") !== -1) {
           var hint = isLocal && status
             ? " (HTTP " + status + "). Check /config.js start_url uses http://127.0.0.1:8000."
-            : "";
+            : status
+              ? " (HTTP " + status + ")."
+              : "";
           showStatus((isLocal ? MSG_SERVER_LOCAL : MSG_SERVER) + hint);
           return;
         }

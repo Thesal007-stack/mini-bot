@@ -25,7 +25,18 @@ function envValue(fileEnv, key) {
   return process.env[key] || fileEnv[key] || "";
 }
 
-const { startUrl: buildStartUrl } = require("./env-public.cjs");
+const { startUrl: buildStartUrl, normalizePublicApiUrl } = require("./env-public.cjs");
+
+function parsePublicConfig(file) {
+  const out = {};
+  if (!fs.existsSync(file)) return out;
+  const text = fs.readFileSync(file, "utf8");
+  for (const key of ["start_url", "anon_key"]) {
+    const match = text.match(new RegExp(key + ':\\s*"([^"]*)"'));
+    if (match && match[1]) out[key] = match[1];
+  }
+  return out;
+}
 
 function startUrl(fileEnv) {
   return buildStartUrl({
@@ -46,9 +57,13 @@ const fileEnv = {
   ...parseEnv(path.join(ROOT, ".env.local")),
 };
 
-const url = startUrl(fileEnv);
-const anon = envValue(fileEnv, "VITE_SUPABASE_PUBLISHABLE_KEY")
-  || envValue(fileEnv, "SUPABASE_ANON_KEY");
+const published = parsePublicConfig(path.join(ROOT, "config.js"));
+const url = normalizePublicApiUrl(startUrl(fileEnv) || published.start_url || "");
+const anon =
+  envValue(fileEnv, "VITE_SUPABASE_PUBLISHABLE_KEY")
+  || envValue(fileEnv, "SUPABASE_ANON_KEY")
+  || published.anon_key
+  || "";
 const redirectTme = String(envValue(fileEnv, "BOT_SIGNIN_REDIRECT_TME")).trim() === "1";
 
 const body =
