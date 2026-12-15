@@ -60,6 +60,8 @@ function entraCallbackPathname(env) {
   return ENTRA_CALLBACK_PATH;
 }
 
+
+
 function entraCallbackPort(env) {
   const raw = String(env.BOT_OIDC_REDIRECT_URI || "").trim();
   if (!raw) return 0;
