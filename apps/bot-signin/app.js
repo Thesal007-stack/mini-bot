@@ -44,6 +44,7 @@
   function showStatus(msg) {
     var el = $("status");
     if (el) el.textContent = msg || "";
+    
   }
 
   function setBusy(on) {
