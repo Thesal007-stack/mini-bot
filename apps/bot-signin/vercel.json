@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node write-config.cjs",
+  "outputDirectory": "dist",
   "rewrites": [
     { "source": "/auth/callback", "destination": "/index.html" },
     { "source": "/auth/app.js", "destination": "/app.js" },

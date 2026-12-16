@@ -44,7 +44,6 @@
   function showStatus(msg) {
     var el = $("status");
     if (el) el.textContent = msg || "";
-    
   }
 
   function setBusy(on) {
@@ -139,30 +138,12 @@
         if (status >= 500 || body.indexOf("entrypoint") !== -1) {
           var hint = isLocal && status
             ? " (HTTP " + status + "). Check /config.js start_url uses http://127.0.0.1:8000."
-            : status
-              ? " (HTTP " + status + ")."
-              : "";
+            : "";
           showStatus((isLocal ? MSG_SERVER_LOCAL : MSG_SERVER) + hint);
           return;
         }
-        if (err.message === "no url") {
+        if (!status || status >= 400 || err.message === "no url") {
           showStatus(isLocal ? MSG_NO_START : MSG_UNREACHABLE);
-          return;
-        }
-        if (!status) {
-          var badHost = "";
-          try {
-            badHost = new URL(startUrl).hostname;
-          } catch (e) {}
-          showStatus(
-            MSG_UNREACHABLE +
-              (badHost ? " Could not open " + badHost + "." : "") +
-              " Open /config.js and fix start_url, then redeploy."
-          );
-          return;
-        }
-        if (status >= 400) {
-          showStatus(MSG_UNREACHABLE + " (HTTP " + status + ").");
           return;
         }
         showStatus(isLocal ? MSG_NO_START : MSG_OUTSIDE);

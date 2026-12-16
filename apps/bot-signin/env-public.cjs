@@ -1,15 +1,8 @@
 // Public HTTPS URLs for Telegram Mini App config (no secrets).
 // Prefer CLOUDFLARE_* from .env.local after cloudflared quick tunnels.
 
-function normalizePublicApiUrl(raw) {
-  return String(raw || "")
-    .trim()
-    .replace(/msghub-api-test\.acme\.de\b/gi, "msghub-api-test.acme.dev")
-    .replace(/\/+$/, "");
-}
-
 function stripFunctionsOrigin(raw) {
-  return normalizePublicApiUrl(raw).replace(/\/functions\/v1$/i, "");
+  return String(raw || "").replace(/\/+$/, "").replace(/\/functions\/v1$/i, "");
 }
 
 function supabasePublicOrigin(env) {
@@ -108,10 +101,9 @@ function kongOriginForOidcCallback(env) {
 }
 
 /** Must match Entra redirect URI and serve.cjs proxy (registered spelling). */
-const ENTRA_CALLBACK_PATH = "/auth/v1/sso/mircrosoft/entra-callback";
+const ENTRA_CALLBACK_PATH = "/auth/v1/sso/microsoft/entra-callback";
 
 module.exports = {
-  normalizePublicApiUrl,
   supabasePublicOrigin,
   miniAppPublicOrigin,
   kongOriginForOidcCallback,
