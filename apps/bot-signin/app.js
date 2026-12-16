@@ -16,8 +16,64 @@
     "points at a LAN IP instead of http://127.0.0.1:8000). Run: docker compose restart kong functions. " +
     "Reload this page and check /config.js start_url.";
   var MSG_DENIED = "Telegram could not verify this session. Close and tap Sign in again from the bot.";
-  var MSG_UNREACHABLE =
-    "Cannot reach the sign-in service right now. Close this window, wait a moment, then tap Sign in with Microsoft from the bot again.";
+  var START_FN = "msghub-mini-app-start";
+
+  function normalizeStartUrl(raw) {
+    var url = String(raw || "").trim();
+    if (!url) return "";
+    url = url.replace(/msghub-mini-app-star(?=$|[/?#])/gi, START_FN);
+    url = url.replace(/msghub-auth-start(?=$|[/?#])/gi, START_FN);
+    try {
+      var u = new URL(url);
+      var p = u.pathname.replace(/\/+$/, "") || "";
+      if (p.indexOf("/functions/v1/") === -1 && new RegExp("/" + START_FN + "$", "i").test(p)) {
+        u.pathname = "/functions/v1/" + START_FN;
+        url = u.toString();
+      }
+    } catch (e) {}
+    return url;
+  }
+
+  function startFailureMessage(err, startUrl, isLocal) {
+    var status = err && err.status;
+    var body = String((err && err.body) || "");
+    if (status === 401) return isLocal ? MSG_LOCAL_DENIED : MSG_DENIED;
+    if (status >= 500 || body.indexOf("entrypoint") !== -1) {
+      var hint = isLocal && status
+        ? " (HTTP " + status + "). Check /config.js start_url uses http://127.0.0.1:8000."
+        : status
+          ? " (HTTP " + status + ")."
+          : "";
+      return (isLocal ? MSG_SERVER_LOCAL : MSG_SERVER) + hint;
+    }
+    if (err && err.message === "no url") {
+      return isLocal
+        ? MSG_NO_START
+        : "Sign-in did not return a Microsoft link. Check " + START_FN + " on the API.";
+    }
+    if (status === 404) {
+      return (
+        "Sign-in URL not found (HTTP 404). Use /functions/v1/" +
+        START_FN +
+        " in /config.js and keep cloudflared on port 8000."
+      );
+    }
+    if (!status) {
+      var host = "";
+      try {
+        host = new URL(startUrl).hostname;
+      } catch (e2) {}
+      return (
+        "Cannot reach " +
+        (host || "the sign-in API") +
+        ". Start cloudflared to http://127.0.0.1:8000 and refresh /config.js."
+      );
+    }
+    if (status >= 400) {
+      return "Sign-in request failed (HTTP " + status + "). Open /config.js and fix start_url.";
+    }
+    return isLocal ? MSG_NO_START : MSG_OUTSIDE;
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -77,7 +133,7 @@
       return;
     }
 
-    var startUrl = String(cfg().start_url || "");
+    var startUrl = normalizeStartUrl(cfg().start_url || "");
     if (!startUrl) {
       showStatus(MSG_NO_START);
       return;
@@ -129,24 +185,7 @@
       .catch(function (err) {
         setBusy(false);
         if (button) button.disabled = true;
-        var status = err && err.status;
-        var body = String((err && err.body) || "");
-        if (status === 401) {
-          showStatus(isLocal ? MSG_LOCAL_DENIED : MSG_DENIED);
-          return;
-        }
-        if (status >= 500 || body.indexOf("entrypoint") !== -1) {
-          var hint = isLocal && status
-            ? " (HTTP " + status + "). Check /config.js start_url uses http://127.0.0.1:8000."
-            : "";
-          showStatus((isLocal ? MSG_SERVER_LOCAL : MSG_SERVER) + hint);
-          return;
-        }
-        if (!status || status >= 400 || err.message === "no url") {
-          showStatus(isLocal ? MSG_NO_START : MSG_UNREACHABLE);
-          return;
-        }
-        showStatus(isLocal ? MSG_NO_START : MSG_OUTSIDE);
+        showStatus(startFailureMessage(err, startUrl, isLocal));
       });
   }
 

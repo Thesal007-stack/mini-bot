@@ -58,18 +58,39 @@ function localKongOrigin(env) {
   return "http://127.0.0.1:8000";
 }
 
+const START_FUNCTION = "msghub-mini-app-start";
+
+/** Fix common typos and missing /functions/v1/ in start URLs from .env or config. */
+function normalizeStartUrl(raw) {
+  let url = String(raw || "").trim();
+  if (!url) return "";
+  url = url.replace(/msghub-mini-app-star(?=$|[/?#])/gi, START_FUNCTION);
+  url = url.replace(/msghub-auth-start(?=$|[/?#])/gi, START_FUNCTION);
+  try {
+    const u = new URL(url);
+    const path = u.pathname.replace(/\/+$/, "") || "";
+    if (!path.includes("/functions/v1/") && new RegExp("/" + START_FUNCTION + "$", "i").test(path)) {
+      u.pathname = "/functions/v1/" + START_FUNCTION;
+      url = u.toString();
+    }
+  } catch (e) {
+    return url;
+  }
+  return url;
+}
+
 function startUrl(env) {
-  if (env.BOT_MINIAPP_START_URL) return env.BOT_MINIAPP_START_URL;
+  if (env.BOT_MINIAPP_START_URL) return normalizeStartUrl(env.BOT_MINIAPP_START_URL);
   const origin = supabasePublicOrigin(env);
-  return origin ? origin + "/functions/v1/msghub-mini-app-start" : "";
+  return origin ? origin + "/functions/v1/" + START_FUNCTION : "";
 }
 
 /** Localhost pages talk to Kong on the machine; Telegram WebView uses the public/tunnel API URL. */
 function startUrlForClient(env, reqHost) {
-  const forced = String(env.BOT_MINIAPP_START_URL || "").trim();
+  const forced = normalizeStartUrl(env.BOT_MINIAPP_START_URL || "");
   if (forced && (!isLocalDevMiniApp(env, reqHost) || isLoopbackUrl(forced))) return forced;
   if (isLocalDevMiniApp(env, reqHost)) {
-    return localKongOrigin(env) + "/functions/v1/msghub-mini-app-start";
+    return localKongOrigin(env) + "/functions/v1/" + START_FUNCTION;
   }
   return startUrl(env);
 }
@@ -104,6 +125,8 @@ function kongOriginForOidcCallback(env) {
 const ENTRA_CALLBACK_PATH = "/auth/v1/sso/microsoft/entra-callback";
 
 module.exports = {
+  START_FUNCTION,
+  normalizeStartUrl,
   supabasePublicOrigin,
   miniAppPublicOrigin,
   kongOriginForOidcCallback,
