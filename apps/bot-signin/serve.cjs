@@ -212,6 +212,7 @@ server.listen(PORT, () => {
       "After Microsoft SSO: t.me bind. Open the Mini App from Telegram (initData required).",
     );
   }
+  
   if (SPLIT_CALLBACK) {
     const entraPath = entraCallbackPathname(env);
     const cbServer = http.createServer((req, res) => {
